@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NOVA STRIKE — Bản sao Web Android</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      background: #0b1018;
+      color: #e6eef8;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Subtle IDE-inspired outer backdrop grid */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 28px 28px;
+      pointer-events: none;
+    }
+
+    /* Centered vertical phone viewport (9:19.5 / 480x800 logical aspect) */
+    #phoneBezel {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      height: 100%;
+      max-height: 920px;
+      background: linear-gradient(180deg, #070d19 0%, #0d182d 52%, #070d19 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(148, 163, 184, 0.14);
+    }
+    @media (min-width: 480px) {
+      #phoneBezel {
+        height: 96vh;
+        border-radius: 36px;
+        border: 6px solid #1a2232;
+      }
+    }
+
+    /* Android Status Bar */
+    #statusBar {
+      position: relative;
+      z-index: 20;
+      height: 28px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      background: rgba(5, 9, 18, 0.85);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      flex-shrink: 0;
+    }
+
+    /* Background starfield */
+    #bgCanvas {
+      position: absolute;
+      inset: 28px 0 0 0;
+      width: calc(100%);
+      height: calc(100% - 28px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Screen container */
+    .screen {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .screen.active { display: flex; }
+
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .scroll-area::-webkit-scrollbar { width: 4px; }
+    .scroll-area::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 99px; }
+
+    .panel {
+      background: rgba(15, 25, 46, 0.88);
+      border: 1px solid rgba(100, 180, 255, 0.18);
+      border-radius: 14px;
+    }
+    .btn-cta {
+      background: linear-gradient(135deg, #06b6d4 0%, #22d3ee 100%);
+      color: #04101c;
+      font-weight: 900;
+      border-radius: 12px;
+      box-shadow: 0 6px 22px rgba(34, 211, 238, 0.28);
+      transition: transform 0.09s ease, filter 0.15s ease;
+    }
+    .btn-cta:active { transform: scale(0.97); }
+    .btn-nav {
+      background: rgba(23, 37, 64, 0.92);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      color: #e2e8f0;
+      font-weight: 800;
+      border-radius: 12px;
+      transition: transform 0.09s ease, background 0.15s ease;
+    }
+    .btn-nav:active { transform: scale(0.97); background: rgba(34, 55, 92, 0.95); }
+    .btn-action {
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+      color: #f8fafc;
+      font-weight: 800;
+      border-radius: 10px;
+    }
+    .btn-claimed {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #94a3b8;
+      font-weight: 700;
+      border-radius: 10px;
+    }
+    .btn-action:disabled, .btn-nav:disabled, .btn-cta:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Toast banner matching video */
+    #toastBanner {
+      position: absolute;
+      bottom: 62px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #f1f5f9;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    #toastBanner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Overlays */
+    .overlay-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.86);
+      backdrop-filter: blur(4px);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .overlay-backdrop.open { display: flex; }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="phoneBezel">
+    <!-- Status bar -->
+    <div id="statusBar">
+      <span>3:20</span>
+      <div class="flex items-center gap-1.5 text-[10px] tracking-tight">
+        <span>5G</span>
+        <span>▮▮▮▮</span>
+        <span>98%</span>
+      </div>
+    </div>
+
+    <!-- Starfield -->
+    <canvas id="bgCanvas"></canvas>
+
+    <!-- Toast -->
+    <div id="toastBanner"></div>
+
+    <!-- 1. MAIN MENU -->
+    <section id="screen-main" class="screen active">
+      <div class="scroll-area flex flex-col justify-between gap-3">
+        <div class="text-center pt-1">
+          <div class="text-[11px] font-bold tracking-[0.22em] text-cyan-400/85 uppercase">Hệ thống chiến đấu Android</div>
+          <h1 class="text-4xl font-black tracking-[0.14em] text-white mt-0.5">NOVA STRIKE</h1>
+        </div>
+
+        <!-- Ship showcase card -->
+        <div class="panel p-4 flex flex-col items-center justify-center relative overflow-hidden">
+          <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.14),transparent_70%)]"></div>
+          <canvas id="showcaseCanvas" width="180" height="128" class="relative z-10"></canvas>
+          <div id="showcaseShipName" class="relative z-10 text-xl font-black text-white mt-1">Scout</div>
+          <div id="showcaseMeta" class="relative z-10 text-xs font-semibold text-cyan-300 mt-0.5">Cannon • Tàu khởi đầu • Cấp 1</div>
+        </div>
+
+        <!-- Primary CTA -->
+        <button onclick="launchStage(save.stage)" class="btn-cta w-full py-4 text-base tracking-[0.14em] uppercase">
+          XUẤT KÍCH
+        </button>
+
+        <!-- Stats line -->
+        <div class="flex items-center justify-center gap-3 text-xs font-extrabold tracking-wide text-slate-300">
+          <span>KỶ LỤC: <strong id="mainBestScore" class="text-cyan-300">0</strong></span>
+          <span class="text-slate-600">•</span>
+          <span>RƯƠNG: <strong id="mainChests" class="text-amber-300">0</strong></span>
+        </div>
+
+        <!-- 2-column action grid -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="showScreen('campaign')" class="btn-nav py-3 text-xs tracking-wider uppercase">CHIẾN DỊCH</button>
+          <button onclick="showScreen('hangar')" class="btn-nav py-3 text-xs tracking-wider uppercase">NHÀ CHỨA TÀU</button>
+          <button onclick="showScreen('research')" class="btn-nav py-3 text-xs tracking-wider uppercase">NGHIÊN CỨU</button>
+          <button onclick="showScreen('upgrades')" class="btn-nav py-3 text-xs tracking-wider uppercase">NÂNG CẤP</button>
+        </div>
+
+        <!-- Full-width Pilot Center -->
+        <button onclick="showScreen('pilot')" class="btn-nav w-full py-3.5 text-xs tracking-wider uppercase text-cyan-200">
+          TRUNG TÂM PHI CÔNG • CƠ CHẾ THƯỞNG
+        </button>
+
+        <!-- Bottom 2-column -->
+        <div class="grid grid-cols-2 gap-2.5 pb-1">
+          <button onclick="showScreen('tutorial')" class="btn-nav py-2.5 text-xs tracking-wider uppercase">HƯỚNG DẪN</button>
+          <button onclick="showScreen('settings')" class="btn-nav py-2.5 text-xs tracking-wider uppercase">CÀI ĐẶT</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. GAME VIEW -->
+    <section id="screen-game" class="screen">
+      <div class="relative w-full h-full bg-[#040914]">
+        <canvas id="gameCanvas" width="480" height="800"></canvas>
+
+        <!-- Pause Overlay -->
+        <div id="pauseOverlay" class="overlay-backdrop">
+          <div class="panel p-6 w-full max-w-[310px] text-center space-y-3">
+            <h2 class="text-2xl font-black text-cyan-300 tracking-wider">TẠM DỪNG</h2>
+            <p class="text-xs text-slate-400">Chạm để tiếp tục</p>
+            <button onclick="resumeGame()" class="btn-cta w-full py-3 text-sm uppercase">Tiếp tục</button>
+            <button onclick="restartStage()" class="btn-nav w-full py-3 text-sm uppercase">Chơi lại màn <span class="pauseStageNum">1</span></button>
+            <button onclick="exitToMenu()" class="btn-nav w-full py-3 text-sm uppercase text-rose-300">Menu • Giữ xu đã kiếm</button>
+          </div>
+        </div>
+
+        <!-- Results Overlay -->
+        <div id="resultsOverlay" class="overlay-backdrop">
+          <div class="panel p-4 w-full max-w-[390px] max-h-[92%] overflow-y-auto space-y-3">
+            <div class="text-center border-b border-slate-700/70 pb-2.5">
+              <div id="resBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-300 border border-amber-400/40 mb-1 hidden">
+                KỶ LỤC MỚI!
+              </div>
+              <h2 id="resTitle" class="text-2xl font-black text-emerald-400 tracking-wide">HOÀN THÀNH MÀN</h2>
+              <div id="resStageLabel" class="text-xs text-slate-300 mt-0.5">Màn 3 • Đoàn tàu tan vỡ</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs bg-slate-950/70 p-3 rounded-xl border border-sky-500/20">
+              <div class="text-slate-400">Xu kiếm được</div>
+              <div id="resCoins" class="text-right font-extrabold text-amber-300">+0</div>
+              <div class="text-slate-400">Điểm &amp; Kỷ lục</div>
+              <div id="resScore" class="text-right font-extrabold text-cyan-300">0</div>
+              <div class="text-slate-400">Chuỗi hạ địch cao nhất</div>
+              <div id="resCombo" class="text-right font-extrabold text-white">0</div>
+              <div class="text-slate-400">Thời gian</div>
+              <div id="resTime" class="text-right font-extrabold text-slate-200">0s</div>
+              <div class="text-slate-400">Vật phẩm hỗ trợ</div>
+              <div id="resPickups" class="text-right font-extrabold text-emerald-300">0</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="resNextBtn" onclick="nextStageFromResults()" class="btn-cta py-2.5 text-xs uppercase">MÀN TIẾP THEO</button>
+              <button onclick="restartStage()" class="btn-nav py-2.5 text-xs uppercase">CHƠI LẠI MÀN <span id="resRetryNum">1</span></button>
+              <button onclick="exitToMenu()" class="btn-nav py-2.5 text-xs uppercase">MENU</button>
+              <button onclick="openResultsQuests()" class="btn-nav py-2.5 text-xs uppercase">NHIỆM VỤ</button>
+            </div>
+
+            <!-- Breakdown cards -->
+            <div class="space-y-2">
+              <div class="bg-slate-950/65 border border-slate-700/70 rounded-xl p-3 space-y-1.5 text-xs">
+                <div class="font-extrabold text-cyan-300 uppercase tracking-wider text-[11px]">TIẾN ĐỘ NHIỆM VỤ NGÀY</div>
+                <div id="resDailyList" class="space-y-1 text-slate-300"></div>
+              </div>
+              <div class="bg-slate-950/65 border border-slate-700/70 rounded-xl p-3 space-y-1 text-xs">
+                <div class="font-extrabold text-amber-300 uppercase tracking-wider text-[11px]">NHIỆM VỤ HIỆN TẠI</div>
+                <div id="resQuestCurrent" class="text-slate-300"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. CAMPAIGN SCREEN -->
+    <section id="screen-campaign" class="screen">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-sky-500/20 bg-slate-950/70">
+        <button onclick="showScreen('main')" class="btn-nav px-3 py-1.5 text-xs">← QUAY LẠI</button>
+        <div class="text-center">
+          <h2 class="font-black text-sm text-cyan-300 tracking-wider">CHIẾN DỊCH</h2>
+          <div id="campSubtitle" class="text-[10px] text-slate-400">Đã mở 1/20 màn</div>
+        </div>
+        <span class="text-xs font-extrabold text-amber-300" id="campCoins">0 xu</span>
+      </div>
+      <div class="scroll-area space-y-3" id="campaignContainer"></div>
+    </section>
+
+    <!-- 4. RESEARCH SCREEN -->
+    <section id="screen-research" class="screen">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-sky-500/20 bg-slate-950/70">
+        <button onclick="showScreen('main')" class="btn-nav px-3 py-1.5 text-xs">← QUAY LẠI</button>
+        <h2 id="researchHeader" class="font-black text-sm text-cyan-300 tracking-wider">NGHIÊN CỨU • 0 xu</h2>
+        <span class="w-16"></span>
+      </div>
+      <div class="scroll-area space-y-3" id="researchContainer"></div>
+    </section>
+
+    <!-- 5. PILOT CENTER SCREEN -->
+    <section id="screen-pilot" class="screen">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-sky-500/20 bg-slate-950/70">
+        <button onclick="showScreen('main')" class="btn-nav px-3 py-1.5 text-xs">← QUAY LẠI</button>
+        <div class="text-center">
+          <h2 class="font-black text-sm text-cyan-300 tracking-wider">TRUNG TÂM PHI CÔNG</h2>
+          <div id="pilotSub" class="text-[10px] text-amber-300 font-bold">0 xu • 0 rương tiếp tế</div>
+        </div>
+        <span class="w-16"></span>
+      </div>
+      <div class="px-3 pt-2.5 flex gap-1.5 overflow-x-auto" id="pilotTabs">
+        <button data-ptab="daily" onclick="setPilotTab('daily')" class="px-2.5 py-1.5 rounded-lg text-[10px] font-black btn-action shrink-0">NHIỆM VỤ NGÀY</button>
+        <button data-ptab="campaign" onclick="setPilotTab('campaign')" class="px-2.5 py-1.5 rounded-lg text-[10px] font-black btn-nav shrink-0">NHIỆM VỤ CHIẾN DỊCH</button>
+        <button data-ptab="checkin" onclick="setPilotTab('checkin')" class="px-2.5 py-1.5 rounded-lg text-[10px] font-black btn-nav shrink-0">ĐIỂM DANH HÀNG NGÀY</button>
+        <button data-ptab="stats" onclick="setPilotTab('stats')" class="px-2.5 py-1.5 rounded-lg text-[10px] font-black btn-nav shrink-0">THỐNG KÊ PHI CÔNG</button>
+      </div>
+      <div class="scroll-area space-y-3" id="pilotContainer"></div>
+    </section>
+
+    <!-- 6. UPGRADES SCREEN -->
+    <section id="screen-upgrades" class="screen">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-sky-500/20 bg-slate-950/70">
+        <button onclick="showScreen('main')" class="btn-nav px-3 py-1.5 text-xs">← QUAY LẠI</button>
+        <h2 class="font-black text-sm text-cyan-300 tracking-wider">NÂNG CẤP</h2>
+        <span id="upgCoins" class="text-xs font-extrabold text-amber-300">0 xu</span>
+      </div>
+      <div class="scroll-area space-y-3" id="upgradesContainer"></div>
+    </section>
+
+    <!-- 7. HANGAR SCREEN -->
+    <section id="screen-hangar" class="screen">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-sky-500/20 bg-slate-950/70">
+        <button onclick="showScreen('main')" class="btn-nav px-3 py-1.5 text-xs">← QUAY LẠI</button>
+        <h2 class="font-black text-sm text-cyan-300 tracking-wider">NHÀ CHỨA TÀU</h2>
+        <span id="hangarCoins" class="text-xs font-extrabold text-amber-300">0 xu</span>
+      </div>
+      <div class="px-3 pt-2.5 flex gap-2">
+        <button id="htabShips" onclick="setHangarTab('ships')" class="flex-1 py-2 rounded-lg text-xs font-black btn-action">10 TÀU</button>
+        <button id="htabWeapons" onclick="setHangarTab('weapons')" class="flex-1 py-2 rounded-lg text-xs font-black btn-nav">10 VŨ KHÍ</button>
+      </div>
+      <div class="scroll-area space-y-2.5" id="hangarContainer"></div>
+    </section>
+
+    <!-- 8. TUTORIAL SCREEN -->
+    <section id="screen-tutorial" class="screen">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-sky-500/20 bg-slate-950/70">
+        <button onclick="showScreen('main')" class="btn-nav px-3 py-1.5 text-xs">← QUAY LẠI</button>
+        <h2 class="font-black text-sm text-cyan-300 tracking-wider">HƯỚNG DẪN</h2>
+        <span class="w-16"></span>
+      </div>
+      <div class="scroll-area space-y-3 text-xs leading-relaxed">
+        <div class="panel p-4 space-y-1.5">
+          <div class="font-black text-cyan-300">Điều khiển &amp; chiến đấu</div>
+          <p class="text-slate-300">Kéo chuột hoặc ngón tay trực tiếp trên màn hình (hoặc phím mũi tên / WASD) để điều khiển tàu. Vũ khí tự động khai hỏa.</p>
+        </div>
+        <div class="panel p-4 space-y-2">
+          <div class="font-black text-amber-300">Vật phẩm hỗ trợ trong trận</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-slate-950/70 p-2 rounded-lg border border-amber-400/30"><strong class="text-amber-300">R</strong> — Bắn nhanh (8s)</div>
+            <div class="bg-slate-950/70 p-2 rounded-lg border border-cyan-400/30"><strong class="text-cyan-300">S</strong> — Khiên bảo vệ (7s)</div>
+            <div class="bg-slate-950/70 p-2 rounded-lg border border-sky-400/30"><strong class="text-sky-300">T</strong> — Tăng luồng đạn (8s)</div>
+            <div class="bg-slate-950/70 p-2 rounded-lg border border-emerald-400/30"><strong class="text-emerald-300">H</strong> — Hồi phục +2 máu</div>
+          </div>
+        </div>
+        <div class="panel p-4 space-y-1.5">
+          <div class="font-black text-purple-300">Kỹ năng đặc biệt NOVA</div>
+          <p class="text-slate-300">Hạ địch thường để tích năng lượng NOVA. Đạt 100%, nhấn nút NOVA góc dưới phải (hoặc phím Space) để xóa đạn địch, gây sát thương lớn và nhận 1s khiên.</p>
+        </div>
+        <button onclick="launchStage(save.stage)" class="btn-cta w-full py-3.5 text-sm uppercase">XUẤT KÍCH NGAY</button>
+      </div>
+    </section>
+
+    <!-- 9. SETTINGS SCREEN -->
+    <section id="screen-settings" class="screen">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-sky-500/20 bg-slate-950/70">
+        <button onclick="showScreen('main')" class="btn-nav px-3 py-1.5 text-xs">← QUAY LẠI</button>
+        <h2 class="font-black text-sm text-cyan-300 tracking-wider">CÀI ĐẶT</h2>
+        <span class="w-16"></span>
+      </div>
+      <div class="scroll-area space-y-3 text-xs">
+        <div class="panel p-4 flex items-center justify-between">
+          <span class="font-bold text-slate-200">Hiệu ứng âm thanh (SFX)</span>
+          <button id="btnToggleSfx" onclick="togglePref('sound')" class="px-4 py-1.5 rounded-lg font-black"></button>
+        </div>
+        <div class="panel p-4 flex items-center justify-between">
+          <span class="font-bold text-slate-200">Nhạc nền vòng lặp</span>
+          <button id="btnToggleMusic" onclick="togglePref('music')" class="px-4 py-1.5 rounded-lg font-black"></button>
+        </div>
+        <div class="panel p-4 flex items-center justify-between">
+          <span class="font-bold text-slate-200">Hiệu ứng hạt &amp; nổ</span>
+          <button id="btnToggleEffects" onclick="togglePref('effects')" class="px-4 py-1.5 rounded-lg font-black"></button>
+        </div>
+        <div class="panel p-4 border-rose-500/40 space-y-2 mt-5">
+          <div class="font-black text-rose-400">Đặt lại tiến trình</div>
+          <p class="text-slate-400">Xóa toàn bộ xu, tàu, nâng cấp, nghiên cứu và thống kê. Khởi tạo lại trạng thái mặc định.</p>
+          <button onclick="openResetModal()" class="w-full py-2.5 rounded-xl font-black bg-rose-600/25 border border-rose-500/50 text-rose-300">XÓA TOÀN BỘ DỮ LIỆU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reset Confirmation Modal -->
+    <div id="resetModal" class="overlay-backdrop">
+      <div class="panel p-5 w-full max-w-[310px] text-center space-y-3">
+        <h3 class="text-base font-black text-rose-400">Xác nhận đặt lại tiến trình</h3>
+        <p class="text-xs text-slate-300">Mọi tiến trình hiện tại sẽ bị xóa vĩnh viễn. Bạn có chắc chắn?</p>
+        <div class="flex gap-2">
+          <button onclick="closeResetModal()" class="btn-nav flex-1 py-2.5 text-xs">HỦY</button>
+          <button onclick="confirmReset()" class="flex-1 py-2.5 rounded-xl text-xs font-black bg-rose-600 text-white">XÁC NHẬN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ======================================================================
+       DATA DEFINITIONS (Matching Android NOVA STRIKE & video_1.mp4 flow)
+       ====================================================================== */
+    const STORAGE_KEY = 'space_war_save';
+
+    const REGIONS = [
+      { id: 1, name: 'TUẦN TRA NGOẠI VI' },
+      { id: 2, name: 'MẶT TRẮNG BĂNG' },
+      { id: 3, name: 'LÒ RÈN LỬA' },
+      { id: 4, name: 'KHE NỨT TÍM' },
+      { id: 5, name: 'HÀNH TINH MẸ' }
+    ];
+
+    const CAMPAIGN = [
+      { id: 1, region: 1, name: 'Tín hiệu cuối', type: 'kill', target: 16, bossName: 'Sentry', bossId: 0 },
+      { id: 2, region: 1, name: 'Băng qua bụi sao', type: 'survive', target: 30, bossName: 'Iron Fang', bossId: 1 },
+      { id: 3, region: 1, name: 'Đoàn tàu tan vỡ', type: 'pickup', target: 2, bossName: 'Spiral Eye', bossId: 2 },
+      { id: 4, region: 1, name: 'Cổng sắt', type: 'kill', target: 24, bossName: 'Iron Crown', bossId: 3 },
+      { id: 5, region: 2, name: 'Tín hiệu băng giá', type: 'kill', target: 26, bossName: 'Lotus', bossId: 4 },
+      { id: 6, region: 2, name: 'Bão trắng', type: 'survive', target: 38, bossName: 'Weaver', bossId: 5 },
+      { id: 7, region: 2, name: 'Kho lạnh', type: 'pickup', target: 3, bossName: 'Crossfire', bossId: 6 },
+      { id: 8, region: 2, name: 'Tường băng', type: 'kill', target: 30, bossName: 'Bastion', bossId: 7 },
+      { id: 9, region: 3, name: 'Dấu vết tàn lửa', type: 'kill', target: 32, bossName: 'Solar Wheel', bossId: 8 },
+      { id: 10, region: 3, name: 'Trái tim lò rèn', type: 'survive', target: 45, bossName: 'Overmind', bossId: 9 },
+      { id: 11, region: 3, name: 'Phản công', type: 'kill', target: 34, bossName: 'Sentry', bossId: 0 },
+      { id: 12, region: 3, name: 'Đoàn tàu tro bụi', type: 'pickup', target: 3, bossName: 'Iron Fang', bossId: 1 },
+      { id: 13, region: 4, name: 'Khe nứt tím', type: 'kill', target: 38, bossName: 'Spiral Eye', bossId: 2 },
+      { id: 14, region: 4, name: 'Buồng vang', type: 'survive', target: 50, bossName: 'Iron Crown', bossId: 3 },
+      { id: 15, region: 4, name: 'Hàng hóa thất lạc', type: 'pickup', target: 4, bossName: 'Lotus', bossId: 4 },
+      { id: 16, region: 4, name: 'Hộ vệ khe nứt', type: 'kill', target: 42, bossName: 'Weaver', bossId: 5 },
+      { id: 17, region: 5, name: 'Quỹ đạo tĩnh lặng', type: 'kill', target: 44, bossName: 'Crossfire', bossId: 6 },
+      { id: 18, region: 5, name: 'Đồng hồ vây hãm', type: 'survive', target: 55, bossName: 'Bastion', bossId: 7 },
+      { id: 19, region: 5, name: 'Tiếp tế cuối', type: 'pickup', target: 4, bossName: 'Solar Wheel', bossId: 8 },
+      { id: 20, region: 5, name: 'Bình minh', type: 'kill', target: 50, bossName: 'Dreadnought', bossId: 9 }
+    ];
+
+    const SHIPS = [
+      { id: 0, name: 'Scout', desc: 'Tàu khởi đầu', price: 0, hpBonus: 0, speedMul: 1.15, dmgBonus: 0, delayMul: 1.0, color: '#e2e8f0' },
+      { id: 1, name: 'Guardian', desc: 'Giáp dày', price: 600, hpBonus: 6, speedMul: 0.80, dmgBonus: 0, delayMul: 1.0, color: '#22c55e' },
+      { id: 2, name: 'Interceptor', desc: 'Nhịp bắn nhanh', price: 1000, hpBonus: -1, speedMul: 1.25, dmgBonus: 0, delayMul: 0.78, color: '#facc15' },
+      { id: 3, name: 'Striker', desc: 'Tấn công cơ động', price: 1500, hpBonus: 2, speedMul: 1.05, dmgBonus: 1, delayMul: 1.0, color: '#fb923c' },
+      { id: 4, name: 'Nova', desc: 'Xung kích vũ trụ', price: 2400, hpBonus: 3, speedMul: 1.18, dmgBonus: 1, delayMul: 0.95, color: '#a855f7' },
+      { id: 5, name: 'Wraith', desc: 'Siêu tốc độ', price: 3000, hpBonus: -2, speedMul: 1.55, dmgBonus: 0, delayMul: 0.90, color: '#2dd4bf' },
+      { id: 6, name: 'Paladin', desc: 'Pháo đài giáp', price: 3400, hpBonus: 10, speedMul: 0.72, dmgBonus: 0, delayMul: 1.05, color: '#3b82f6' },
+      { id: 7, name: 'Viper', desc: 'Sát thương cao', price: 3800, hpBonus: 0, speedMul: 1.32, dmgBonus: 2, delayMul: 0.95, color: '#84cc16' },
+      { id: 8, name: 'Phoenix', desc: 'Hỏa lực rực lửa', price: 4400, hpBonus: 5, speedMul: 1.10, dmgBonus: 2, delayMul: 0.84, color: '#f97316' },
+      { id: 9, name: 'Dreadnought', desc: 'Thiết giáp hạm', price: 5200, hpBonus: 12, speedMul: 0.68, dmgBonus: 3, delayMul: 1.10, color: '#94a3b8' }
+    ];
+
+    const WEAPONS = [
+      { id: 0, name: 'Cannon', price: 0, delay: 0.24, desc: 'Đạn thẳng cân bằng.' },
+      { id: 1, name: 'Spread', price: 450, delay: 0.30, desc: 'Năm viên theo hình quạt.' },
+      { id: 2, name: 'Laser', price: 800, delay: 0.14, desc: 'Đạn hẹp, nhịp bắn nhanh.' },
+      { id: 3, name: 'Missile', price: 1200, delay: 0.34, desc: 'Tìm mục tiêu gần nhất.' },
+      { id: 4, name: 'Plasma', price: 1800, delay: 0.38, desc: 'Quả cầu lớn, sát thương cao.' },
+      { id: 5, name: 'Twin', price: 2200, delay: 0.22, desc: 'Hai luồng đạn song song.' },
+      { id: 6, name: 'Railgun', price: 2700, delay: 0.40, desc: 'Xuyên tối đa 3 mục tiêu.' },
+      { id: 7, name: 'Flame', price: 3000, delay: 0.18, desc: 'Ba tia lửa tầm ngắn.' },
+      { id: 8, name: 'Ion', price: 3400, delay: 0.26, desc: 'Làm chậm địch trong 2 giây.' },
+      { id: 9, name: 'Wave', price: 4000, delay: 0.25, desc: 'Hai luồng năng lượng dao động.' }
+    ];
+
+    const TECH_NODES = [
+      { id: 'hull', name: 'Thân tàu', base: 300, req: null, reqLv: 0, effect: '+2 máu tối đa mỗi cấp' },
+      { id: 'shield', name: 'Khiên', base: 400, req: 'hull', reqLv: 2, effect: '+2 giây khiên khi bắt đầu màn' },
+      { id: 'capacitor', name: 'Tụ năng lượng', base: 500, req: 'shield', reqLv: 1, effect: '+2 năng lượng Nova mỗi địch' },
+      { id: 'fire', name: 'Hỏa lực', base: 350, req: null, reqLv: 0, effect: 'Giảm 5% thời gian giữa hai phát mỗi cấp' },
+      { id: 'warhead', name: 'Đầu đạn', base: 500, req: 'fire', reqLv: 2, effect: '+1 sát thương cơ bản mỗi cấp' },
+      { id: 'nova', name: 'Khuếch đại Nova', base: 650, req: 'warhead', reqLv: 1, effect: '+20 sát thương Nova mỗi cấp' }
+    ];
+
+    const CAMPAIGN_QUESTS = [
+      { title: 'Tuần tra đầu hạ 20 địch', stat: 'kills', target: 20, reward: 200 },
+      { title: 'Đột phá hạ 1 trùm', stat: 'bosses', target: 1, reward: 250 },
+      { title: 'Tiếp tế nhặt 5 vật phẩm', stat: 'pickups', target: 5, reward: 250 },
+      { title: 'Dọn khu vực hạ 100 địch', stat: 'kills', target: 100, reward: 350 },
+      { title: 'Giữ vững tuyến hạ 3 trùm', stat: 'bosses', target: 3, reward: 500 }
+    ];
+
+    const LOGIN_REWARDS = [100, 125, 150, 175, 200, 225, 250];
+
+    function getTodayKey() {
+      const d = new Date();
+      return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    }
+
+    function createDefaultSave() {
+      return {
+        coins: 2699,
+        stage: 3,
+        ship_level: 1,
+        bullet_level: 1,
+        selected_ship: 0,
+        selected_weapon: 0,
+        owned_ships: [0],
+        owned_weapons: [0],
+        tech: { hull: 0, shield: 0, capacitor: 0, fire: 0, warhead: 0, nova: 0 },
+        sound: true,
+        music: true,
+        effects: true,
+        chests: 3,
+        login_day: 0,
+        login_streak: 0,
+        quest_index: 0,
+        daily_day: getTodayKey(),
+        daily: { kills: 30, coins: 350, pickups: 3 },
+        daily_claim: { kills: false, coins: false, pickups: false },
+        stats: {
+          best_score: 11400,
+          max_combo: 20,
+          kills: 30,
+          bosses: 1,
+          stages_cleared: 3,
+          coins_earned: 2499,
+          chests_opened: 0,
+          pickups: 3,
+          play_seconds: 217
+        }
+      };
+    }
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const init = createDefaultSave();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
+          return init;
+        }
+        const parsed = Object.assign(createDefaultSave(), JSON.parse(raw));
+        parsed.tech = Object.assign(createDefaultSave().tech, parsed.tech || {});
+        parsed.daily = Object.assign({ kills: 0, coins: 0, pickups: 0 }, parsed.daily || {});
+        parsed.daily_claim = Object.assign({ kills: false, coins: false, pickups: false }, parsed.daily_claim || {});
+        parsed.stats = Object.assign(createDefaultSave().stats, parsed.stats || {});
+        const today = getTodayKey();
+        if (today > (parsed.daily_day || 0)) {
+          parsed.daily_day = today;
+          parsed.daily = { kills: 0, coins: 0, pickups: 0 };
+          parsed.daily_claim = { kills: false, coins: false, pickups: false };
+        }
+        return parsed;
+      } catch {
+        return createDefaultSave();
+      }
+    }
+
+    let save = loadSave();
+    function persistSave() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    }
+
+    /* ======================================================================
+       TOAST & AUDIO
+       ====================================================================== */
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    const AudioEngine = {
+      ctx: null,
+      loopTimer: null,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, dur, type = 'triangle', vol = 0.05, slide = 0) {
+        if (!save.sound || !this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), this.ctx.currentTime + dur);
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(); osc.stop(this.ctx.currentTime + dur);
+        } catch {}
+      },
+      shot() { this.tone(720, 0.055, 'triangle', 0.035, -340); },
+      hit() { this.tone(260, 0.06, 'sawtooth', 0.035, -90); },
+      explode() { this.tone(130, 0.18, 'sawtooth', 0.065, -95); },
+      pickup() { this.tone(540, 0.11, 'sine', 0.065, 360); },
+      boss() { this.tone(105, 0.45, 'sawtooth', 0.08, -35); },
+      nova() { this.tone(300, 0.45, 'sine', 0.11, 640); },
+      win() {
+        this.tone(523, 0.14, 'triangle', 0.07);
+        setTimeout(() => this.tone(659, 0.14, 'triangle', 0.07), 120);
+        setTimeout(() => this.tone(784, 0.25, 'triangle', 0.08), 240);
+      },
+      lose() {
+        this.tone(280, 0.2, 'sawtooth', 0.07, -110);
+        setTimeout(() => this.tone(170, 0.35, 'sawtooth', 0.07, -80), 180);
+      },
+      startAmbient() {
+        if (this.loopTimer || !save.music) return;
+        const seq = [110, 146.8, 130.8, 164.8];
+        let idx = 0;
+        this.loopTimer = setInterval(() => {
+          if (!save.music || !this.ctx || currentScreen !== 'game' || gamePaused || gameEnded) return;
+          this.tone(seq[idx % seq.length], 0.34, 'sine', 0.018);
+          idx++;
+        }, 440);
+      },
+      stopAmbient() {
+        if (this.loopTimer) { clearInterval(this.loopTimer); this.loopTimer = null; }
+      }
+    };
+
+    /* ======================================================================
+       NAVIGATION & SCREEN RENDERERS
+       ====================================================================== */
+    let currentScreen = 'main';
+    let hangarTab = 'ships';
+    let pilotTab = 'daily';
+
+    function showScreen(name) {
+      currentScreen = name;
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + name).classList.add('active');
+      if (name !== 'game') AudioEngine.stopAmbient();
+      if (name === 'main') renderMain();
+      if (name === 'campaign') renderCampaign();
+      if (name === 'research') renderResearch();
+      if (name === 'pilot') renderPilot();
+      if (name === 'upgrades') renderUpgrades();
+      if (name === 'hangar') renderHangar();
+      if (name === 'settings') renderSettings();
+    }
+
+    function drawShipArt(ctx, x, y, shipId, scale = 1, enginePulse = 0) {
+      const ship = SHIPS[shipId] || SHIPS[0];
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      // Engine plume
+      const plume = 12 + Math.sin(enginePulse) * 4;
+      const grad = ctx.createLinearGradient(0, 14, 0, 14 + plume);
+      grad.addColorStop(0, '#38bdf8');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-6, 14); ctx.lineTo(0, 14 + plume); ctx.lineTo(6, 14);
+      ctx.fill();
+
+      // Hull silhouette
+      ctx.fillStyle = ship.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -26);
+      ctx.lineTo(13, -7);
+      ctx.lineTo(24, 13);
+      ctx.lineTo(9, 12);
+      ctx.lineTo(5, 18);
+      ctx.lineTo(-5, 18);
+      ctx.lineTo(-9, 12);
+      ctx.lineTo(-24, 13);
+      ctx.lineTo(-13, -7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Cockpit
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.ellipse(0, -4, 4.2, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    let showcaseTick = 0;
+    function renderMain() {
+      const ship = SHIPS[save.selected_ship] || SHIPS[0];
+      const weapon = WEAPONS[save.selected_weapon] || WEAPONS[0];
+      document.getElementById('showcaseShipName').textContent = ship.name;
+      document.getElementById('showcaseMeta').textContent = `${weapon.name} • ${ship.desc} • Cấp ${save.ship_level}`;
+      document.getElementById('mainBestScore').textContent = save.stats.best_score;
+      document.getElementById('mainChests').textContent = save.chests;
+      const sc = document.getElementById('showcaseCanvas');
+      const sctx = sc.getContext('2d');
+      sctx.clearRect(0, 0, sc.width, sc.height);
+      showcaseTick += 0.25;
+      drawShipArt(sctx, sc.width / 2, sc.height / 2 + 4, ship.id, 1.75, showcaseTick);
+    }
+
+    function renderCampaign() {
+      document.getElementById('campSubtitle').textContent = `Đã mở ${Math.min(save.stage, 20)}/20 màn`;
+      document.getElementById('campCoins').textContent = `${save.coins} xu`;
+      const container = document.getElementById('campaignContainer');
+      let html = '';
+      REGIONS.forEach(reg => {
+        html += `<div class="text-[11px] font-black tracking-widest text-cyan-400 uppercase pt-1">${reg.name}</div>`;
+        CAMPAIGN.filter(m => m.region === reg.id).forEach(m => {
+          const unlocked = m.id <= save.stage;
+          const goalTxt = m.type === 'kill' ? `Tiêu diệt ${m.target} kẻ địch`
+            : m.type === 'survive' ? `Sống sót ${m.target} giây`
+            : `Thu thập ${m.target} vật phẩm hỗ trợ`;
+          html += `
+            <div class="panel p-3 flex items-center justify-between gap-2 ${unlocked ? '' : 'opacity-50'}">
+              <div>
+                <div class="font-bold text-xs text-white">${m.id}. ${m.name}</div>
+                <div class="text-[11px] text-slate-400">${goalTxt} • ${m.bossName}</div>
+              </div>
+              <button ${unlocked ? `onclick="launchStage(${m.id})"` : 'disabled'}
+                class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase shrink-0 ${unlocked ? 'btn-action' : 'btn-claimed'}">
+                ${unlocked ? 'CHỌN MÀN' : 'CHƯA MỞ'}
+              </button>
+            </div>`;
+        });
+      });
+      container.innerHTML = html;
+    }
+
+    function upgradeTech(id) {
+      const node = TECH_NODES.find(n => n.id === id);
+      const lv = save.tech[id] || 0;
+      if (lv >= 3) return;
+      if (node.req && (save.tech[node.req] || 0) < node.reqLv) return;
+      const cost = node.base * (lv + 1);
+      if (save.coins < cost) { showToast('Không đủ xu'); return; }
+      save.coins -= cost;
+      save.tech[id] = lv + 1;
+      AudioEngine.pickup();
+      persistSave();
+      showToast(`Đã nghiên cứu ${node.name} cấp ${save.tech[id]}`);
+      renderResearch();
+    }
+
+    function renderResearch() {
+      document.getElementById('researchHeader').textContent = `NGHIÊN CỨU • ${save.coins} xu`;
+      const ship = SHIPS[save.selected_ship] || SHIPS[0];
+      const weapon = WEAPONS[save.selected_weapon] || WEAPONS[0];
+      const techTotal = Object.values(save.tech).reduce((a, b) => a + b, 0);
+
+      let html = `
+        <div class="panel p-3 text-[11px] text-slate-300 flex flex-wrap gap-x-3 gap-y-1">
+          <span>Tàu: <strong class="text-white">${ship.name}</strong></span>
+          <span>Vũ khí: <strong class="text-cyan-300">${weapon.name}</strong></span>
+          <span>Tổng cấp nghiên cứu: <strong class="text-amber-300">${techTotal}/18</strong></span>
+        </div>`;
+
+      html += TECH_NODES.map(n => {
+        const lv = save.tech[n.id] || 0;
+        const reqNode = n.req ? TECH_NODES.find(x => x.id === n.req) : null;
+        const reqMet = !n.req || (save.tech[n.req] || 0) >= n.reqLv;
+        const cost = n.base * (lv + 1);
+        const canAfford = save.coins >= cost;
+        return `
+          <div class="panel p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="font-extrabold text-sm text-white">${n.name}</div>
+              <span class="text-xs font-black text-cyan-300">${lv}/3</span>
+            </div>
+            <div class="text-[11px] text-slate-300">${n.effect}</div>
+            ${reqNode ? `<div class="text-[11px] ${reqMet ? 'text-emerald-400' : 'text-amber-300'}">Yêu cầu ${reqNode.name} cấp ${n.reqLv}</div>` : ''}
+            <button onclick="upgradeTech('${n.id}')" ${lv >= 3 || !reqMet || !canAfford ? 'disabled' : ''}
+              class="w-full py-2 rounded-lg text-xs font-black uppercase ${lv >= 3 ? 'btn-claimed' : (!reqMet || !canAfford ? 'btn-claimed' : 'btn-action')}">
+              ${lv >= 3 ? 'ĐÃ TỐI ĐA' : (!reqMet ? 'CHƯA ĐỦ ĐIỀU KIỆN' : (canAfford ? `NÂNG CẤP • ${cost} XU` : `CHƯA ĐỦ • ${cost} XU`))}
+            </button>
+          </div>`;
+      }).join('');
+      document.getElementById('researchContainer').innerHTML = html;
+    }
+
+    function setPilotTab(tab) {
+      pilotTab = tab;
+      document.querySelectorAll('#pilotTabs button').forEach(b => {
+        b.className = `px-2.5 py-1.5 rounded-lg text-[10px] font-black shrink-0 ${b.dataset.ptab === tab ? 'btn-action' : 'btn-nav'}`;
+      });
+      renderPilot();
+    }
+
+    function claimDailyQuest(key, target, reward) {
+      if (save.daily_claim[key] || (save.daily[key] || 0) < target) return;
+      save.daily_claim[key] = true;
+      save.coins += reward;
+      AudioEngine.win();
+      persistSave();
+      showToast(`Đã nhận +${reward} xu`);
+      renderPilot();
+    }
+
+    function claimAllDailyQuests() {
+      const defs = [
+        { key: 'kills', target: 30, reward: 100 },
+        { key: 'coins', target: 350, reward: 125 },
+        { key: 'pickups', target: 3, reward: 150 }
+      ];
+      let total = 0;
+      defs.forEach(d => {
+        if (!save.daily_claim[d.key] && (save.daily[d.key] || 0) >= d.target) {
+          save.daily_claim[d.key] = true;
+          total += d.reward;
+        }
+      });
+      if (total > 0) {
+        save.coins += total;
+        AudioEngine.win();
+        persistSave();
+        showToast(`Đã nhận thưởng ngày +${total} xu`);
+        renderPilot();
+      }
+    }
+
+    function claimCampaignQuest() {
+      const q = CAMPAIGN_QUESTS[save.quest_index];
+      if (!q || (save.stats[q.stat] || 0) < q.target) return;
+      save.coins += q.reward;
+      save.quest_index += 1;
+      AudioEngine.win();
+      persistSave();
+      showToast(`Hoàn thành nhiệm vụ +${q.reward} xu`);
+      renderPilot();
+    }
+
+    function claimCheckIn() {
+      const today = getTodayKey();
+      if (save.login_day >= today) return;
+      save.login_day = today;
+      save.login_streak = (save.login_streak % 7) + 1;
+      const reward = LOGIN_REWARDS[save.login_streak - 1];
+      save.coins += reward;
+      if (save.login_streak === 7) save.chests += 1;
+      AudioEngine.win();
+      persistSave();
+      showToast(`Điểm danh ngày ${save.login_streak}: +${reward} xu`);
+      renderPilot();
+    }
+
+    function openSupplyChest() {
+      if (save.chests <= 0) return;
+      save.chests -= 1;
+      save.coins += 250;
+      save.stats.chests_opened += 1;
+      AudioEngine.pickup();
+      persistSave();
+      showToast('Mở rương tiếp tế +250 xu');
+      renderPilot();
+    }
+
+    function renderPilot() {
+      document.getElementById('pilotSub').textContent = `${save.coins} xu • ${save.chests} rương tiếp tế`;
+      const wrap = document.getElementById('pilotContainer');
+      if (pilotTab === 'daily') {
+        const defs = [
+          { key: 'kills', label: 'Tiêu diệt địch', target: 30, reward: 100 },
+          { key: 'coins', label: 'Kiếm xu chiến đấu', target: 350, reward: 125 },
+          { key: 'pickups', label: 'Thu thập vật phẩm', target: 3, reward: 150 }
+        ];
+        const canClaimAll = defs.some(d => !save.daily_claim[d.key] && (save.daily[d.key] || 0) >= d.target);
+        wrap.innerHTML = `
+          <div class="panel p-3 text-[11px] text-slate-300">
+            Nhiệm vụ reset mỗi ngày. Nhận thưởng trước khi sang ngày mới.
+          </div>
+          ${defs.map(d => {
+            const val = save.daily[d.key] || 0;
+            const done = val >= d.target;
+            const claimed = !!save.daily_claim[d.key];
+            return `
+              <div class="panel p-3.5 space-y-2">
+                <div class="flex justify-between text-xs font-bold text-white">
+                  <span>${d.label}</span>
+                  <span class="text-amber-300">${Math.min(val, d.target)} / ${d.target} • ${d.reward} xu</span>
+                </div>
+                <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+                  <div class="h-full bg-cyan-400" style="width:${Math.min(100, (val / d.target) * 100)}%"></div>
+                </div>
+                <button onclick="claimDailyQuest('${d.key}', ${d.target}, ${d.reward})" ${claimed || !done ? 'disabled' : ''}
+                  class="w-full py-2 rounded-lg text-xs font-black uppercase ${claimed ? 'btn-claimed' : (done ? 'btn-action' : 'btn-claimed')}">
+                  ${claimed ? 'ĐÃ NHẬN' : (done ? 'NHẬN THƯỞNG' : 'CHƯA ĐỦ')}
+                </button>
+              </div>`;
+          }).join('')}
+          <button onclick="claimAllDailyQuests()" ${canClaimAll ? '' : 'disabled'} class="btn-cta w-full py-3 text-xs uppercase">NHẬN RƯƠNG NGÀY</button>
+          <button onclick="renderPilot()" class="btn-nav w-full py-2.5 text-xs uppercase">LÀM MỚI</button>
+        `;
+      } else if (pilotTab === 'campaign') {
+        wrap.innerHTML = CAMPAIGN_QUESTS.map((q, idx) => {
+          const claimed = idx < save.quest_index;
+          const active = idx === save.quest_index;
+          const val = save.stats[q.stat] || 0;
+          const done = val >= q.target;
+          return `
+            <div class="panel p-3.5 space-y-2 ${!active && !claimed ? 'opacity-60' : ''}">
+              <div class="flex justify-between text-xs font-bold text-white">
+                <span>${idx + 1}. ${q.title}</span>
+                <span class="text-amber-300">+${q.reward} xu</span>
+              </div>
+              <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+                <div class="h-full bg-amber-400" style="width:${Math.min(100, (val / q.target) * 100)}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span>${Math.min(val, q.target)} / ${q.target}</span>
+                <button onclick="claimCampaignQuest()" ${!active || !done || claimed ? 'disabled' : ''}
+                  class="px-3 py-1 rounded-lg text-[10px] font-black uppercase ${claimed ? 'btn-claimed' : (active && done ? 'btn-action' : 'btn-claimed')}">
+                  ${claimed ? 'ĐÃ NHẬN' : (done ? 'NHẬN' : 'ĐANG LÀM')}
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+      } else if (pilotTab === 'checkin') {
+        const canCheck = save.login_day < getTodayKey();
+        wrap.innerHTML = `
+          <div class="panel p-4 space-y-3">
+            <div class="text-xs font-extrabold text-white">Chuỗi điểm danh: <span class="text-cyan-300">${save.login_streak}/7 ngày</span></div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px]">
+              ${LOGIN_REWARDS.map((r, i) => `
+                <div class="p-1.5 rounded-lg border ${i < save.login_streak ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300' : 'bg-slate-950 border-slate-700 text-slate-400'}">
+                  N${i + 1}<br>${r}
+                </div>`).join('')}
+            </div>
+            <button onclick="claimCheckIn()" ${canCheck ? '' : 'disabled'} class="btn-cta w-full py-3 text-xs uppercase">
+              ${canCheck ? 'NHẬN ĐIỂM DANH' : 'ĐÃ ĐIỂM DANH HÔM NAY'}
+            </button>
+          </div>
+          <div class="panel p-4 flex items-center justify-between">
+            <div>
+              <div class="font-bold text-sm text-amber-300">Rương tiếp tế (${save.chests})</div>
+              <div class="text-xs text-slate-400">Mở nhận cố định 250 xu</div>
+            </div>
+            <button onclick="openSupplyChest()" ${save.chests > 0 ? '' : 'disabled'} class="btn-action px-4 py-2 text-xs uppercase">MỞ RƯƠNG</button>
+          </div>
+        `;
+      } else {
+        const st = save.stats;
+        const rows = [
+          ['Màn hiện tại', save.stage],
+          ['Điểm cao nhất', st.best_score],
+          ['Chuỗi hạ địch cao nhất', st.max_combo],
+          ['Tổng số địch hạ', st.kills],
+          ['Tổng số trùm hạ', st.bosses],
+          ['Màn đã hoàn thành', st.stages_cleared],
+          ['Xu kiếm được', st.coins_earned],
+          ['Rương đã mở', st.chests_opened],
+          ['Vật phẩm hỗ trợ', st.pickups],
+          ['Thời gian chơi', `${st.play_seconds} giây`]
+        ];
+        wrap.innerHTML = `<div class="panel p-4 space-y-2 text-xs">${rows.map(([k, v]) => `
+          <div class="flex justify-between py-1 border-b border-slate-800/80 last:border-0">
+            <span class="text-slate-400">${k}</span>
+            <span class="font-extrabold text-cyan-300">${v}</span>
+          </div>`).join('')}</div>`;
+      }
+    }
+
+    function upgradeLevel(key) {
+      const lv = save[key];
+      if (lv >= 10) return;
+      const cost = 100 * lv;
+      if (save.coins < cost) { showToast('Không đủ xu'); return; }
+      save.coins -= cost;
+      save[key] = lv + 1;
+      AudioEngine.pickup();
+      persistSave();
+      showToast(`Nâng cấp thành công lên cấp ${save[key]}`);
+      renderUpgrades();
+    }
+
+    function renderUpgrades() {
+      document.getElementById('upgCoins').textContent = `${save.coins} xu`;
+      const shipCost = save.ship_level * 100;
+      const bulletCost = save.bullet_level * 100;
+      document.getElementById('upgradesContainer').innerHTML = `
+        <div class="panel p-4 space-y-2.5">
+          <div class="flex justify-between items-center">
+            <div>
+              <div class="font-black text-sm text-white">Nâng cấp tàu</div>
+              <div class="text-xs text-slate-400">Cấp hiện tại: ${save.ship_level} / 10 • Tiếp theo: ${shipCost} xu</div>
+            </div>
+            <span class="text-lg font-black text-cyan-300">Lv.${save.ship_level}</span>
+          </div>
+          <button onclick="upgradeLevel('ship_level')" ${save.ship_level >= 10 || save.coins < shipCost ? 'disabled' : ''} class="btn-action w-full py-3 text-xs uppercase">
+            ${save.ship_level >= 10 ? 'ĐÃ TỐI ĐA' : `NÂNG CẤP (${shipCost} XU)`}
+          </button>
+        </div>
+        <div class="panel p-4 space-y-2.5">
+          <div class="flex justify-between items-center">
+            <div>
+              <div class="font-black text-sm text-white">Nâng cấp đạn</div>
+              <div class="text-xs text-slate-400">Cấp hiện tại: ${save.bullet_level} / 10 • Tiếp theo: ${bulletCost} xu</div>
+            </div>
+            <span class="text-lg font-black text-amber-300">Lv.${save.bullet_level}</span>
+          </div>
+          <button onclick="upgradeLevel('bullet_level')" ${save.bullet_level >= 10 || save.coins < bulletCost ? 'disabled' : ''} class="btn-action w-full py-3 text-xs uppercase">
+            ${save.bullet_level >= 10 ? 'ĐÃ TỐI ĐA' : `NÂNG CẤP (${bulletCost} XU)`}
+          </button>
+        </div>
+      `;
+    }
+
+    function setHangarTab(tab) {
+      hangarTab = tab;
+      document.getElementById('htabShips').className = `flex-1 py-2 rounded-lg text-xs font-black ${tab === 'ships' ? 'btn-action' : 'btn-nav'}`;
+      document.getElementById('htabWeapons').className = `flex-1 py-2 rounded-lg text-xs font-black ${tab === 'weapons' ? 'btn-action' : 'btn-nav'}`;
+      renderHangar();
+    }
+
+    function handleShipAction(id) {
+      const s = SHIPS[id];
+      if (save.owned_ships.includes(id)) {
+        save.selected_ship = id;
+      } else if (save.coins >= s.price) {
+        save.coins -= s.price;
+        save.owned_ships.push(id);
+        save.selected_ship = id;
+        AudioEngine.pickup();
+      } else { showToast('Không đủ xu'); return; }
+      persistSave(); renderHangar();
+    }
+
+    function handleWeaponAction(id) {
+      const w = WEAPONS[id];
+      if (save.owned_weapons.includes(id)) {
+        save.selected_weapon = id;
+      } else if (save.coins >= w.price) {
+        save.coins -= w.price;
+        save.owned_weapons.push(id);
+        save.selected_weapon = id;
+        AudioEngine.pickup();
+      } else { showToast('Không đủ xu'); return; }
+      persistSave(); renderHangar();
+    }
+
+    function renderHangar() {
+      document.getElementById('hangarCoins').textContent = `${save.coins} xu`;
+      const wrap = document.getElementById('hangarContainer');
+      if (hangarTab === 'ships') {
+        wrap.innerHTML = SHIPS.map(s => {
+          const owned = save.owned_ships.includes(s.id);
+          const active = save.selected_ship === s.id;
+          return `
+            <div class="panel p-3.5 flex items-center justify-between gap-2 ${active ? 'border-cyan-400' : ''}">
+              <div>
+                <div class="font-bold text-sm text-white">${s.name} <span class="text-[11px] text-slate-400">• ${s.desc}</span></div>
+                <div class="text-[11px] text-cyan-300">Máu ${s.hpBonus >= 0 ? '+' + s.hpBonus : s.hpBonus} • Tốc độ ×${s.speedMul} • Sát thương +${s.dmgBonus}</div>
+              </div>
+              <button onclick="handleShipAction(${s.id})" class="px-3 py-2 rounded-lg text-[10px] font-black uppercase shrink-0 ${active ? 'btn-claimed' : 'btn-action'}">
+                ${active ? 'ĐANG DÙNG' : (owned ? 'TRANG BỊ' : `${s.price} XU`)}
+              </button>
+            </div>`;
+        }).join('');
+      } else {
+        wrap.innerHTML = WEAPONS.map(w => {
+          const owned = save.owned_weapons.includes(w.id);
+          const active = save.selected_weapon === w.id;
+          return `
+            <div class="panel p-3.5 flex items-center justify-between gap-2 ${active ? 'border-cyan-400' : ''}">
+              <div>
+                <div class="font-bold text-sm text-white">${w.name}</div>
+                <div class="text-[11px] text-slate-400">${w.desc}</div>
+              </div>
+              <button onclick="handleWeaponAction(${w.id})" class="px-3 py-2 rounded-lg text-[10px] font-black uppercase shrink-0 ${active ? 'btn-claimed' : 'btn-action'}">
+                ${active ? 'ĐANG DÙNG' : (owned ? 'TRANG BỊ' : `${w.price} XU`)}
+              </button>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    function renderSettings() {
+      const paint = (id, on) => {
+        const el = document.getElementById(id);
+        el.textContent = on ? 'BẬT' : 'TẮT';
+        el.className = `px-4 py-1.5 rounded-lg font-black ${on ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40' : 'bg-slate-800 text-slate-400 border border-slate-700'}`;
+      };
+      paint('btnToggleSfx', save.sound);
+      paint('btnToggleMusic', save.music);
+      paint('btnToggleEffects', save.effects);
+    }
+    function togglePref(k) { save[k] = !save[k]; persistSave(); renderSettings(); }
+    function openResetModal() { document.getElementById('resetModal').classList.add('open'); }
+    function closeResetModal() { document.getElementById('resetModal').classList.remove('open'); }
+    function confirmReset() {
+      save = createDefaultSave();
+      persistSave();
+      closeResetModal();
+      showToast('Đã đặt lại tiến trình');
+      renderSettings();
+    }
+
+    /* ======================================================================
+       BACKGROUND PARALLAX STARFIELD
+       ====================================================================== */
+    (function initStars() {
+      const c = document.getElementById('bgCanvas');
+      const ctx = c.getContext('2d');
+      let stars = [];
+      function resize() {
+        c.width = c.clientWidth || 430;
+        c.height = c.clientHeight || 800;
+        stars = Array.from({ length: 65 }, () => ({
+          x: Math.random() * c.width,
+          y: Math.random() * c.height,
+          r: Math.random() < 0.7 ? 1 : 1.8,
+          v: Math.random() < 0.7 ? 0.35 : 0.85,
+          a: 0.25 + Math.random() * 0.65
+        }));
+      }
+      function tick() {
+        ctx.clearRect(0, 0, c.width, c.height);
+        for (const s of stars) {
+          s.y += s.v;
+          if (s.y > c.height) { s.y = 0; s.x = Math.random() * c.width; }
+          ctx.fillStyle = `rgba(186,230,253,${s.a})`;
+          ctx.fillRect(s.x, s.y, s.r, s.r);
+        }
+        requestAnimationFrame(tick);
+      }
+      window.addEventListener('resize', resize);
+      resize(); tick();
+    })();
+
+    /* ======================================================================
+       GAME ENGINE (480x800 LOGICAL CANVAS, FIXED 1/60s STEP)
+       ====================================================================== */
+    const gCanvas = document.getElementById('gameCanvas');
+    const gCtx = gCanvas.getContext('2d');
+    const GW = 480, GH = 800, DT_STEP = 1 / 60;
+
+    let gameStage = 1, stageInfo = null;
+    let gamePaused = false, gameEnded = false, gameWon = false;
+    let rafId = null, lastTs = 0, accumulator = 0;
+
+    let player, bullets, enemyBullets, enemies, powerUps, particles, floatTexts, boss;
+    let runCoins, runScore, runKills, runPickups, combo, comboTimer, maxCombo, elapsed;
+    let novaEnergy, novaFlash, rapidTimer, shieldTimer, tripleTimer, fireCd, spawnCd;
+    let keys = {}, pointerId = null;
+    let prevDailySnapshot = { kills: 0, coins: 0, pickups: 0 };
+
+    function launchStage(num) {
+      AudioEngine.ensure();
+      gameStage = Math.max(1, Math.min(num, save.stage));
+      stageInfo = CAMPAIGN[gameStage - 1] || {
+        id: gameStage, region: 5, name: `Vô tận #${gameStage - 20}`,
+        type: 'kill', target: 50 + (gameStage - 20) * 4, bossName: 'Dreadnought', bossId: 9
+      };
+      prevDailySnapshot = Object.assign({}, save.daily);
+
+      showScreen('game');
+      document.getElementById('pauseOverlay').classList.remove('open');
+      document.getElementById('resultsOverlay').classList.remove('open');
+      document.querySelectorAll('.pauseStageNum').forEach(el => el.textContent = gameStage);
+
+      const ship = SHIPS[save.selected_ship] || SHIPS[0];
+      const maxHp = Math.max(3, 5 + 2 * save.ship_level + ship.hpBonus + (save.tech.hull || 0) * 2);
+      player = {
+        x: GW / 2, y: GH - 135, tx: GW / 2, ty: GH - 135,
+        hp: maxHp, maxHp, invuln: 0,
+        speed: (300 + 12 * save.ship_level) * ship.speedMul,
+        dmg: Math.max(1, 1 + Math.floor(save.bullet_level / 2) + ship.dmgBonus + (save.tech.warhead || 0)),
+        shipId: ship.id, weaponId: save.selected_weapon,
+        delayMul: ship.delayMul * (1 - (save.tech.fire || 0) * 0.05)
+      };
+
+      bullets = []; enemyBullets = []; enemies = []; powerUps = []; particles = []; floatTexts = []; boss = null;
+      runCoins = 0; runScore = 0; runKills = 0; runPickups = 0;
+      combo = 0; comboTimer = 0; maxCombo = 0; elapsed = 0;
+      novaEnergy = 0; novaFlash = 0;
+      rapidTimer = 0; shieldTimer = (save.tech.shield || 0) * 2; tripleTimer = 0;
+      fireCd = 0; spawnCd = 0.5;
+      gamePaused = false; gameEnded = false; gameWon = false;
+
+      AudioEngine.startAmbient();
+      lastTs = performance.now(); accumulator = 0;
+      if (rafId) cancelAnimationFrame(rafId);
+      const loop = now => {
+        if (currentScreen !== 'game') return;
+        const dt = Math.min((now - lastTs) / 1000, 0.1);
+        lastTs = now;
+        if (!gamePaused && !gameEnded) {
+          accumulator += dt;
+          while (accumulator >= DT_STEP) {
+            stepSimulation(DT_STEP);
+            accumulator -= DT_STEP;
+          }
+        }
+        renderSimulation();
+        rafId = requestAnimationFrame(loop);
+      };
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function restartStage() { launchStage(gameStage); }
+    function nextStageFromResults() { launchStage(gameStage + 1); }
+    function resumeGame() { gamePaused = false; document.getElementById('pauseOverlay').classList.remove('open'); }
+    function exitToMenu() {
+      document.getElementById('pauseOverlay').classList.remove('open');
+      document.getElementById('resultsOverlay').classList.remove('open');
+      showScreen('main');
+    }
+    function openResultsQuests() {
+      document.getElementById('resultsOverlay').classList.remove('open');
+      setPilotTab('daily');
+      showScreen('pilot');
+    }
+
+    function toLogical(clientX, clientY) {
+      const rect = gCanvas.getBoundingClientRect();
+      return { x: ((clientX - rect.left) / rect.width) * GW, y: ((clientY - rect.top) / rect.height) * GH };
+    }
+
+    gCanvas.addEventListener('pointerdown', e => {
+      if (gamePaused || gameEnded) return;
+      const p = toLogical(e.clientX, e.clientY);
+      if (p.x > GW - 64 && p.y < 64) {
+        gamePaused = true;
+        document.getElementById('pauseOverlay').classList.add('open');
+        return;
+      }
+      if (p.x > GW - 118 && p.y > GH - 92) {
+        triggerNova();
+        return;
+      }
+      pointerId = e.pointerId;
+      player.tx = Math.max(24, Math.min(GW - 24, p.x));
+      player.ty = Math.max(92, Math.min(GH - 48, p.y));
+    });
+    gCanvas.addEventListener('pointermove', e => {
+      if (e.pointerId !== pointerId || gamePaused || gameEnded) return;
+      const p = toLogical(e.clientX, e.clientY);
+      player.tx = Math.max(24, Math.min(GW - 24, p.x));
+      player.ty = Math.max(92, Math.min(GH - 48, p.y));
+    });
+    gCanvas.addEventListener('pointerup', e => { if (e.pointerId === pointerId) pointerId = null; });
+
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'Space' && currentScreen === 'game' && !gamePaused && !gameEnded) {
+        e.preventDefault();
+        triggerNova();
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    function addFloatText(x, y, text, color = '#38bdf8') {
+      if (!save.effects) return;
+      floatTexts.push({ x, y, text, color, life: 0.85 });
+    }
+
+    function triggerNova() {
+      if (novaEnergy < 100 || gamePaused || gameEnded) return;
+      novaEnergy = 0;
+      novaFlash = 0.55;
+      enemyBullets = [];
+      shieldTimer = Math.max(shieldTimer, 1.0);
+      AudioEngine.nova();
+      addFloatText(player.x, player.y - 40, 'NOVA KÍCH HOẠT!', '#22d3ee');
+      const dmg = 40 + (save.tech.nova || 0) * 20;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        enemies[i].hp -= dmg;
+        if (enemies[i].hp <= 0) {
+          spawnExplosion(enemies[i].x, enemies[i].y, '#38bdf8');
+          registerKill(enemies[i].type, false);
+          enemies.splice(i, 1);
+        }
+      }
+      if (boss) {
+        boss.hp -= dmg;
+        if (boss.hp <= 0) defeatBoss();
+      }
+    }
+
+    function spawnExplosion(x, y, color = '#fbbf24') {
+      if (!save.effects) return;
+      for (let i = 0; i < 9; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 60 + Math.random() * 140;
+        particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.35, color });
+      }
+    }
+
+    function firePlayerWeapon() {
+      const w = WEAPONS[player.weaponId] || WEAPONS[0];
+      fireCd = Math.max(0.085, w.delay * player.delayMul * (rapidTimer > 0 ? 0.55 : 1.0));
+      AudioEngine.shot();
+      const x = player.x, y = player.y - 22, d = player.dmg;
+      const pushB = (bx, by, vx, vy, kind, rad, mul) => {
+        if (bullets.length < 250) bullets.push({ x: bx, y: by, vx, vy, kind, rad, dmg: d * mul, hits: [], life: 0 });
+      };
+      switch (w.id) {
+        case 0: pushB(x, y, 0, -680, 0, 5, 1); break;
+        case 1: [-200, -100, 0, 100, 200].forEach(vx => pushB(x, y, vx, -640, 1, 5, 0.7)); break;
+        case 2: pushB(x, y, 0, -880, 2, 4, 0.85); break;
+        case 3: pushB(x, y, 0, -500, 3, 7, 1.3); break;
+        case 4: pushB(x, y, 0, -520, 4, 12, 2.2); break;
+        case 5: pushB(x - 11, y, 0, -680, 5, 5, 0.85); pushB(x + 11, y, 0, -680, 5, 5, 0.85); break;
+        case 6: pushB(x, y, 0, -920, 6, 7, 1.6); break;
+        case 7: [-90, 0, 90].forEach(vx => pushB(x, y, vx, -460, 7, 9, 0.9)); break;
+        case 8: pushB(x, y, 0, -640, 8, 8, 1.0); break;
+        case 9: pushB(x, y, -45, -640, 9, 7, 0.95); pushB(x, y, 45, -640, 9, 7, 0.95); break;
+      }
+      if (tripleTimer > 0) {
+        pushB(x, y, -145, -620, 0, 5, 0.8);
+        pushB(x, y, 145, -620, 0, 5, 0.8);
+      }
+    }
+
+    function registerKill(type, chargeNova = true) {
+      runKills += 1;
+      save.stats.kills += 1;
+      save.daily.kills += 1;
+      combo += 1;
+      maxCombo = Math.max(maxCombo, combo);
+      comboTimer = 3.0;
+      const mult = Math.min(5, 1 + Math.floor(combo / 5));
+      runScore += type * 100 * mult;
+      const c = type * 12;
+      runCoins += c;
+      save.coins += c;
+      save.stats.coins_earned += c;
+      save.daily.coins += c;
+      if (chargeNova) {
+        const gain = 8 + (save.tech.capacitor || 0) * 2;
+        novaEnergy = Math.min(100, novaEnergy + gain);
+        if (mult > 1) addFloatText(player.x, player.y - 26, `COMBO x${mult}`, '#fbbf24');
+      }
+    }
+
+    function defeatBoss() {
+      AudioEngine.explode();
+      spawnExplosion(boss.x, boss.y, '#c084fc');
+      const mult = Math.min(5, 1 + Math.floor(combo / 5));
+      runScore += 1500 * mult;
+      const bonus = 120 + gameStage * 20;
+      runCoins += bonus;
+      save.coins += bonus;
+      save.stats.coins_earned += bonus;
+      save.daily.coins += bonus;
+      save.stats.bosses += 1;
+      boss = null;
+      finishMatch(true);
+    }
+
+    function finishMatch(win) {
+      gameEnded = true;
+      gameWon = win;
+      save.stats.play_seconds += Math.floor(elapsed);
+      const isNewRecord = runScore > save.stats.best_score;
+      if (isNewRecord) save.stats.best_score = runScore;
+      if (maxCombo > save.stats.max_combo) save.stats.max_combo = maxCombo;
+      if (win) {
+        save.stats.stages_cleared += 1;
+        if (gameStage >= save.stage) save.stage = gameStage + 1;
+      }
+      persistSave();
+      win ? AudioEngine.win() : AudioEngine.lose();
+
+      document.getElementById('resBadge').classList.toggle('hidden', !isNewRecord);
+      document.getElementById('resTitle').textContent = win ? 'HOÀN THÀNH MÀN' : 'THẤT BẠI';
+      document.getElementById('resTitle').className = `text-2xl font-black tracking-wide ${win ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('resStageLabel').textContent = `Màn ${gameStage} • ${stageInfo.name}`;
+      document.getElementById('resCoins').textContent = `+${runCoins} xu`;
+      document.getElementById('resScore').textContent = `${runScore} (Kỷ lục: ${save.stats.best_score})`;
+      document.getElementById('resCombo').textContent = maxCombo;
+      document.getElementById('resTime').textContent = `${Math.floor(elapsed)}s`;
+      document.getElementById('resPickups').textContent = runPickups;
+      document.getElementById('resRetryNum').textContent = gameStage;
+      document.getElementById('resNextBtn').disabled = !win;
+
+      const dKills = save.daily.kills - prevDailySnapshot.kills;
+      const dCoins = save.daily.coins - prevDailySnapshot.coins;
+      const dPick = save.daily.pickups - prevDailySnapshot.pickups;
+      document.getElementById('resDailyList').innerHTML = `
+        <div class="flex justify-between"><span>Tiêu diệt địch: ${Math.min(save.daily.kills, 30)}/30</span><span class="text-emerald-400 font-bold">+${dKills}</span></div>
+        <div class="flex justify-between"><span>Kiếm xu chiến đấu: ${Math.min(save.daily.coins, 350)}/350</span><span class="text-emerald-400 font-bold">+${dCoins}</span></div>
+        <div class="flex justify-between"><span>Thu thập vật phẩm: ${Math.min(save.daily.pickups, 3)}/3</span><span class="text-emerald-400 font-bold">+${dPick}</span></div>
+      `;
+      const curQ = CAMPAIGN_QUESTS[save.quest_index];
+      document.getElementById('resQuestCurrent').textContent = curQ
+        ? `${curQ.title} (${Math.min(save.stats[curQ.stat] || 0, curQ.target)}/${curQ.target})`
+        : 'Đã hoàn thành toàn bộ nhiệm vụ chiến dịch.';
+
+      document.getElementById('resultsOverlay').classList.add('open');
+    }
+
+    function stepSimulation(dt) {
+      elapsed += dt;
+      if (player.invuln > 0) player.invuln -= dt;
+      if (rapidTimer > 0) rapidTimer -= dt;
+      if (shieldTimer > 0) shieldTimer -= dt;
+      if (tripleTimer > 0) tripleTimer -= dt;
+      if (novaFlash > 0) novaFlash -= dt;
+      if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
+
+      const kx = (keys['ArrowRight'] || keys['KeyD'] ? 1 : 0) - (keys['ArrowLeft'] || keys['KeyA'] ? 1 : 0);
+      const ky = (keys['ArrowDown'] || keys['KeyS'] ? 1 : 0) - (keys['ArrowUp'] || keys['KeyW'] ? 1 : 0);
+      if (kx || ky) {
+        player.tx = Math.max(24, Math.min(GW - 24, player.x + kx * player.speed * dt));
+        player.ty = Math.max(92, Math.min(GH - 48, player.y + ky * player.speed * dt));
+      }
+
+      const dx = player.tx - player.x, dy = player.ty - player.y;
+      const dist = Math.hypot(dx, dy);
+      const step = player.speed * dt;
+      if (dist > step) { player.x += (dx / dist) * step; player.y += (dy / dist) * step; }
+      else { player.x = player.tx; player.y = player.ty; }
+
+      fireCd -= dt;
+      if (fireCd <= 0) firePlayerWeapon();
+
+      const objectiveDone = stageInfo.type === 'kill' ? runKills >= stageInfo.target
+        : stageInfo.type === 'survive' ? elapsed >= stageInfo.target
+        : runPickups >= stageInfo.target;
+
+      if (!boss && !objectiveDone) {
+        spawnCd -= dt;
+        if (spawnCd <= 0) {
+          spawnCd = Math.max(0.45, 0.92 - gameStage * 0.02);
+          const type = Math.random() < 0.25 ? 2 : 1;
+          enemies.push({
+            id: Math.random(),
+            x: 36 + Math.random() * (GW - 72), y: -30,
+            hp: (type === 2 ? 4 : 2) + Math.floor(gameStage / 3),
+            vy: type === 2 ? 82 : 132,
+            slowTimer: 0, shootCd: 1.0 + Math.random(), type
+          });
+        }
+      } else if (!boss && objectiveDone && enemies.length === 0) {
+        AudioEngine.boss();
+        addFloatText(GW / 2, 220, `TRÙM: ${stageInfo.bossName.toUpperCase()}`, '#c084fc');
+        boss = {
+          x: GW / 2, y: -64, targetY: 145, vx: 115,
+          hp: 85 + gameStage * 22, maxHp: 85 + gameStage * 22,
+          shootCd: 1.0, id: stageInfo.bossId
+        };
+      }
+
+      if (boss) {
+        if (boss.y < boss.targetY) boss.y += 95 * dt;
+        else {
+          boss.x += boss.vx * dt;
+          if (boss.x < 72 || boss.x > GW - 72) boss.vx *= -1;
+          boss.shootCd -= dt;
+          if (boss.shootCd <= 0) {
+            boss.shootCd = 0.92;
+            const count = 3 + (boss.id % 3);
+            for (let i = 0; i < count; i++) {
+              const ang = Math.PI / 2 + (i - (count - 1) / 2) * 0.26;
+              if (enemyBullets.length < 300) enemyBullets.push({ x: boss.x, y: boss.y + 32, vx: Math.cos(ang) * 235, vy: Math.sin(ang) * 235 });
+            }
+          }
+        }
+      }
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.life += dt;
+        if (b.kind === 3) {
+          const target = enemies[0] || boss;
+          if (target) {
+            const ang = Math.atan2(target.y - b.y, target.x - b.x);
+            b.vx += (Math.cos(ang) * 480 - b.vx) * 6 * dt;
+            b.vy += (Math.sin(ang) * 480 - b.vy) * 6 * dt;
+          }
+        } else if (b.kind === 9) {
+          b.x += Math.sin(b.life * 14) * 165 * dt;
+        }
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.y < -30 || b.y > GH + 30 || b.x < -30 || b.x > GW + 30) bullets.splice(i, 1);
+      }
+
+      for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const b = enemyBullets[i];
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.y > GH + 20 || b.x < -20 || b.x > GW + 20) enemyBullets.splice(i, 1);
+      }
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const en = enemies[i];
+        if (en.slowTimer > 0) en.slowTimer -= dt;
+        en.y += en.vy * (en.slowTimer > 0 ? 0.5 : 1) * dt;
+        en.shootCd -= dt;
+        if (en.shootCd <= 0 && en.y > 30 && en.y < GH - 240) {
+          en.shootCd = 1.7 + Math.random();
+          if (enemyBullets.length < 300) enemyBullets.push({ x: en.x, y: en.y + 16, vx: 0, vy: 225 });
+        }
+        if (en.y > GH + 40) enemies.splice(i, 1);
+      }
+
+      for (let i = powerUps.length - 1; i >= 0; i--) {
+        const p = powerUps[i];
+        p.y += 112 * dt;
+        if ((p.x - player.x) ** 2 + (p.y - player.y) ** 2 < 34 * 34) {
+          runPickups += 1;
+          save.stats.pickups += 1;
+          save.daily.pickups += 1;
+          AudioEngine.pickup();
+          if (p.kind === 'R') { rapidTimer = 8; addFloatText(p.x, p.y, 'BẮN NHANH', '#fbbf24'); }
+          if (p.kind === 'S') { shieldTimer = 7; addFloatText(p.x, p.y, 'KHIÊN', '#22d3ee'); }
+          if (p.kind === 'T') { tripleTimer = 8; addFloatText(p.x, p.y, 'TĂNG LUỒNG', '#60a5fa'); }
+          if (p.kind === 'H') { player.hp = Math.min(player.maxHp, player.hp + 2); addFloatText(p.x, p.y, '+2 MÁU', '#34d399'); }
+          powerUps.splice(i, 1);
+        } else if (p.y > GH + 30) powerUps.splice(i, 1);
+      }
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        let drop = false;
+        for (let j = enemies.length - 1; j >= 0; j--) {
+          const en = enemies[j];
+          if (b.hits.includes(en.id)) continue;
+          if ((b.x - en.x) ** 2 + (b.y - en.y) ** 2 < (b.rad + 18) ** 2) {
+            en.hp -= b.dmg;
+            if (b.kind === 8) en.slowTimer = 2.0;
+            b.hits.push(en.id);
+            if (b.kind !== 6 || b.hits.length >= 3) drop = true;
+            AudioEngine.hit();
+            if (en.hp <= 0) {
+              spawnExplosion(en.x, en.y);
+              AudioEngine.explode();
+              registerKill(en.type, true);
+              if (Math.random() < 0.24) {
+                const kinds = ['R', 'S', 'T', 'H'];
+                powerUps.push({ x: en.x, y: en.y, kind: kinds[Math.floor(Math.random() * 4)] });
+              }
+              enemies.splice(j, 1);
+            }
+            if (drop) break;
+          }
+        }
+        if (!drop && boss && !b.hits.includes('boss')) {
+          if ((b.x - boss.x) ** 2 + (b.y - boss.y) ** 2 < (b.rad + 46) ** 2) {
+            boss.hp -= b.dmg;
+            b.hits.push('boss');
+            drop = true;
+            AudioEngine.hit();
+            if (boss.hp <= 0) defeatBoss();
+          }
+        }
+        if (drop) bullets.splice(i, 1);
+      }
+
+      if (player.invuln <= 0 && shieldTimer <= 0 && !gameEnded) {
+        const ei = enemies.findIndex(en => (en.x - player.x) ** 2 + (en.y - player.y) ** 2 < 24 * 24);
+        const bi = enemyBullets.findIndex(b => (b.x - player.x) ** 2 + (b.y - player.y) ** 2 < 16 * 16);
+        if (ei !== -1 || bi !== -1) {
+          if (bi !== -1) enemyBullets.splice(bi, 1);
+          if (ei !== -1) enemies.splice(ei, 1);
+          player.hp -= 1;
+          player.invuln = 1.0;
+          combo = 0;
+          AudioEngine.hit();
+          spawnExplosion(player.x, player.y, '#fb7185');
+          if (player.hp <= 0) finishMatch(false);
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        floatTexts[i].y -= 32 * dt;
+        floatTexts[i].life -= dt;
+        if (floatTexts[i].life <= 0) floatTexts.splice(i, 1);
+      }
+    }
+
+    function renderSimulation() {
+      gCtx.clearRect(0, 0, GW, GH);
+      const bg = gCtx.createLinearGradient(0, 0, 0, GH);
+      bg.addColorStop(0, '#050b1a');
+      bg.addColorStop(0.55, '#0b1830');
+      bg.addColorStop(1, '#050914');
+      gCtx.fillStyle = bg;
+      gCtx.fillRect(0, 0, GW, GH);
+
+      if (novaFlash > 0) {
+        gCtx.fillStyle = `rgba(34,211,238,${novaFlash * 0.45})`;
+        gCtx.fillRect(0, 0, GW, GH);
+      }
+
+      const pCol = { R: '#fbbf24', S: '#22d3ee', T: '#60a5fa', H: '#34d399' };
+      for (const p of powerUps) {
+        gCtx.fillStyle = pCol[p.kind];
+        gCtx.beginPath(); gCtx.arc(p.x, p.y, 15, 0, Math.PI * 2); gCtx.fill();
+        gCtx.fillStyle = '#04101c'; gCtx.font = '900 14px Inter'; gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
+        gCtx.fillText(p.kind, p.x, p.y + 1);
+      }
+
+      for (const b of bullets) {
+        gCtx.fillStyle = b.kind === 4 ? '#c084fc' : b.kind === 7 ? '#fb923c' : b.kind === 8 ? '#2dd4bf' : '#38bdf8';
+        if (b.kind === 4) { gCtx.beginPath(); gCtx.arc(b.x, b.y, b.rad, 0, Math.PI * 2); gCtx.fill(); }
+        else gCtx.fillRect(b.x - b.rad / 2, b.y - 11, b.rad, 20);
+      }
+
+      gCtx.fillStyle = '#fb7185';
+      for (const b of enemyBullets) { gCtx.beginPath(); gCtx.arc(b.x, b.y, 5.5, 0, Math.PI * 2); gCtx.fill(); }
+
+      for (const en of enemies) {
+        gCtx.fillStyle = en.slowTimer > 0 ? '#38bdf8' : (en.type === 2 ? '#f97316' : '#ef4444');
+        gCtx.beginPath();
+        gCtx.moveTo(en.x, en.y + 18); gCtx.lineTo(en.x - 19, en.y - 16); gCtx.lineTo(en.x + 19, en.y - 16);
+        gCtx.closePath(); gCtx.fill();
+      }
+
+      if (boss) {
+        gCtx.save();
+        gCtx.translate(boss.x, boss.y);
+        gCtx.rotate(elapsed * 1.4);
+        gCtx.fillStyle = '#7e22ce';
+        for (let k = 0; k < 6; k++) {
+          gCtx.rotate(Math.PI / 3);
+          gCtx.beginPath(); gCtx.moveTo(0, -46); gCtx.lineTo(14, -14); gCtx.lineTo(-14, -14); gCtx.closePath(); gCtx.fill();
+        }
+        gCtx.fillStyle = '#e879f9';
+        gCtx.beginPath(); gCtx.arc(0, 0, 18, 0, Math.PI * 2); gCtx.fill();
+        gCtx.restore();
+        // Boss HP bar
+        gCtx.fillStyle = '#1e293b'; gCtx.fillRect(boss.x - 58, boss.y - 58, 116, 9);
+        gCtx.fillStyle = '#e879f9'; gCtx.fillRect(boss.x - 58, boss.y - 58, 116 * Math.max(0, boss.hp / boss.maxHp), 9);
+      }
+
+      if (!(player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0)) {
+        drawShipArt(gCtx, player.x, player.y, player.shipId, 1.05, elapsed * 14);
+      }
+      if (shieldTimer > 0) {
+        gCtx.strokeStyle = '#22d3ee'; gCtx.lineWidth = 3;
+        gCtx.beginPath(); gCtx.arc(player.x, player.y, 34, 0, Math.PI * 2); gCtx.stroke();
+      }
+
+      for (const p of particles) {
+        gCtx.fillStyle = p.color; gCtx.globalAlpha = Math.max(0, p.life / 0.35);
+        gCtx.fillRect(p.x, p.y, 4.5, 4.5);
+      }
+      gCtx.globalAlpha = 1;
+
+      for (const ft of floatTexts) {
+        gCtx.globalAlpha = Math.max(0, ft.life / 0.85);
+        gCtx.fillStyle = ft.color; gCtx.font = '900 14px Inter'; gCtx.textAlign = 'center';
+        gCtx.fillText(ft.text, ft.x, ft.y);
+      }
+      gCtx.globalAlpha = 1;
+
+      // Top HUD matching video
+      gCtx.fillStyle = 'rgba(4, 10, 22, 0.82)';
+      gCtx.fillRect(0, 0, GW, 74);
+      gCtx.fillStyle = '#f8fafc'; gCtx.font = '900 16px Inter'; gCtx.textAlign = 'left';
+      gCtx.fillText(`MÀN ${gameStage} • XU +${runCoins}`, 16, 26);
+      const weapon = WEAPONS[player.weaponId] || WEAPONS[0];
+      gCtx.fillStyle = '#38bdf8'; gCtx.font = '700 12px Inter';
+      gCtx.fillText(`Máu ${Math.max(0, player.hp)}/${player.maxHp} • Điểm ${runScore} • ${weapon.name}`, 16, 48);
+      const targetStr = boss ? `TRÙM: ${stageInfo.bossName}`
+        : stageInfo.type === 'kill' ? `Mục tiêu: ${runKills}/${stageInfo.target} địch`
+        : stageInfo.type === 'survive' ? `Mục tiêu: ${Math.floor(elapsed)}/${stageInfo.target}s`
+        : `Mục tiêu: ${runPickups}/${stageInfo.target} vật phẩm`;
+      gCtx.fillStyle = '#fbbf24';
+      gCtx.fillText(`Thời gian: ${Math.floor(elapsed)}s • ${targetStr}`, 16, 66);
+
+      // Pause button (||)
+      gCtx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+      gCtx.fillRect(GW - 56, 14, 42, 42);
+      gCtx.fillStyle = '#f8fafc'; gCtx.font = '900 16px Inter'; gCtx.textAlign = 'center';
+      gCtx.fillText('||', GW - 35, 40);
+
+      // Bottom drag hint
+      gCtx.fillStyle = 'rgba(148, 163, 184, 0.65)'; gCtx.font = '600 12px Inter'; gCtx.textAlign = 'left';
+      gCtx.fillText('Kéo để di chuyển • Space: NOVA', 18, GH - 34);
+
+      // NOVA trigger button
+      const ready = novaEnergy >= 100;
+      gCtx.fillStyle = ready ? '#22d3ee' : 'rgba(15, 23, 42, 0.92)';
+      gCtx.beginPath(); gCtx.roundRect(GW - 110, GH - 84, 96, 64, 14); gCtx.fill();
+      gCtx.strokeStyle = ready ? '#cffafe' : '#38bdf8'; gCtx.lineWidth = 2; gCtx.stroke();
+      gCtx.fillStyle = ready ? '#04101c' : '#94a3b8';
+      gCtx.font = '900 14px Inter'; gCtx.textAlign = 'center';
+      gCtx.fillText('NOVA', GW - 62, GH - 56);
+      gCtx.font = '700 12px Inter';
+      gCtx.fillText(`${Math.floor(novaEnergy)}%`, GW - 62, GH - 34);
+    }
+
+    renderMain();
+    setInterval(() => { if (currentScreen === 'main') renderMain(); }, 180);
+  </script>
+</body>
+</html>
